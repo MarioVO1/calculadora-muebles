@@ -92,3 +92,30 @@ button {
 #pantalla-ajustes h2 { font-size: 28px; text-align: center; margin: 0 0 16px; }
 #a-restaurar { width: 100%; margin-top: 12px; }
 #ajustes-aviso { color: #b00020; font-weight: bold; min-height: 1.2em; text-align: center; }
+
+/* Historial */
+.ancho { width: 100%; margin-top: 12px; }
+button.principal.ancho { flex: none !important; min-height: 80px; font-size: 26px; }
+textarea { width: 100%; padding: 12px 16px; font: inherit; font-size: 20px; border: 3px solid #8a6a43; border-radius: 12px; background: #fff; }
+#pantalla-historial h2 { font-size: 28px; text-align: center; margin: 24px 0 8px; }
+.guardar-cot { margin-top: 24px; padding-top: 8px; border-top: 3px solid #8a6a43; }
+.guardar-cot h2 { font-size: 28px; text-align: center; margin: 12px 0 16px; }
+.guardar-cot .aviso-g { font-weight: bold; text-align: center; min-height: 1.2em; }
+.tarjeta { display: block; width: 100%; text-align: left; padding: 12px 16px; margin-top: 12px; min-height: 0; }
+.tarjeta .t-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tarjeta .t-cliente { font-size: 26px; }
+.tarjeta .t-precio { font-size: 28px; }
+.tarjeta .t-sub { display: block; font-size: 20px; font-weight: normal; margin-top: 4px; }
+.estado { font-size: 20px; font-weight: bold; }
+.estado.aceptado { color: #2e7d32; }
+.estado.pendiente { color: #b36b00; }
+.estado.nose { color: #b00020; }
+.opciones button.activo.e-aceptado { background: #2e7d32; border-color: #2e7d32; }
+.opciones button.activo.e-pendiente { background: #b36b00; border-color: #b36b00; }
+.opciones button.activo.e-nose { background: #b00020; border-color: #b00020; }
+#d-estados .opciones { flex-direction: column; }
+.dato { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #d9cdb8; font-size: 20px; }
+.dato strong { text-align: right; }
+#d-cliente { margin-bottom: 4px; }
+#h-aviso, #d-aviso { font-weight: bold; text-align: center; min-height: 1.2em; }
+.vacio { text-align: center; margin-top: 16px; }

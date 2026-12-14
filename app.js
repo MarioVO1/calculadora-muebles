@@ -60,11 +60,15 @@ const valorDe = (grupo) =>
   document.querySelector(`[data-grupo="${grupo}"] .activo`).dataset.valor;
 
 
+// Último cálculo válido de cada pantalla, lo que se guarda en el historial
+const calculoActual = { mueble: null, puertas: null };
+
 function redondear(n) {
   return Math.round(n / CONFIG.redondeo) * CONFIG.redondeo;
 }
 
 function calcular() {
+  calculoActual.mueble = null;
   const material = parseFloat($("material").value);
   if (isNaN(material) || material < 0) {
     $("aviso").textContent = "Escribe cuánto cuesta el material";
@@ -125,6 +129,24 @@ function calcular() {
       $("p-" + k).textContent = pesos(redondear(normal * p));
     });
   }
+  calculoActual.mueble = {
+    pantalla: "Mueble",
+    datos: [
+      ["Material", pesos(material)],
+      ["Días que calcula", dTxt(diasEscritos)],
+      ["Cómo lo harás", valorDe("modo")],
+      ["Cliente", valorDe("cliente")],
+      ["Entrega", valorDe("entrega")],
+      ["Quién ayuda", quien],
+      ...(quien === "Nadie" ? [] : [["Días de ayudantes", dTxt(diasAyudantes)]]),
+    ],
+    precios: [
+      ["Abajo de esto pierdes", redondear(costo)],
+      ["Precio normal", normal],
+      ["Máximo que puedes pedir", redondear(costo * (1 + CONFIG.margenes.maximo))],
+    ],
+    normal,
+  };
   $("resultado").hidden = false;
   $("resultado").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -140,6 +162,7 @@ function nuevo() {
   });
   $("aviso").textContent = "";
   $("resultado").hidden = true;
+  calculoActual.mueble = null;
 }
 
 $("ejemplo").hidden = !CONFIG.ejemploActivo;
@@ -156,6 +179,7 @@ function mostrar(pantalla) {
   document.querySelectorAll(".pestanas button").forEach((b) => b.classList.toggle("activo", b.dataset.pantalla === pantalla));
   $("pantalla-mueble").hidden = pantalla !== "mueble";
   $("pantalla-puertas").hidden = pantalla !== "puertas";
+  $("pantalla-historial").hidden = pantalla !== "historial";
   $("pantalla-ajustes").hidden = !enAjustes;
   $("sin-ajustes").hidden = enAjustes || !!leerGuardados();
 }
@@ -165,11 +189,13 @@ document.querySelector(".pestanas").addEventListener("click", (e) => {
   if (!boton) return;
   ultimaPestana = boton.dataset.pantalla;
   mostrar(ultimaPestana);
+  if (ultimaPestana === "historial") abrirHistorial();
 });
 
 $("p-material").value = CONFIG.puertas.materialPorPuerta;
 
 function calcularPuertas() {
+  calculoActual.puertas = null;
   const P = CONFIG.puertas;
   const cantidad = parseInt($("p-cantidad").value, 10);
   const material = parseFloat($("p-material").value);
@@ -220,6 +246,20 @@ function calcularPuertas() {
   } else {
     aviso.textContent = "Con este precio pierdes dinero";
   }
+  calculoActual.puertas = {
+    pantalla: "Puertas",
+    datos: [
+      ["Cantidad de puertas", String(cantidad)],
+      ["Material por puerta", pesos(material)],
+      ["Instalada", valorDe("instalada")],
+    ],
+    precios: [
+      ["Costo total", redondear(total)],
+      ["Costo por puerta", redondear(porPuerta)],
+      ["Precio normal por puerta", precio],
+    ],
+    normal: precio * cantidad, // precio normal de todo el pedido
+  };
   $("p-resultado").hidden = false;
   $("p-resultado").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -232,6 +272,7 @@ $("p-nuevo").onclick = () => {
   grupo.querySelectorAll("button").forEach((b) => b.classList.toggle("activo", b.dataset.valor === "No"));
   $("p-aviso").textContent = "";
   $("p-resultado").hidden = true;
+  calculoActual.puertas = null;
 };
 
 // Pantalla de Ajustes
@@ -312,5 +353,254 @@ $("titulo").addEventListener("pointerdown", () => {
 });
 ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("titulo").addEventListener(ev, cancelarToque));
 $("titulo").addEventListener("contextmenu", (e) => e.preventDefault());
+
+// ---- Historial de cotizaciones: clave aparte de Ajustes, Restaurar no la toca ----
+const CLAVE_HISTORIAL = "calculadora-historial";
+const ESTADOS = ["Aceptado", "Pendiente", "No se concretó"];
+const CLASE_ESTADO = { "Aceptado": "aceptado", "Pendiente": "pendiente", "No se concretó": "nose" };
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+function leerHistorial() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CLAVE_HISTORIAL));
+    return Array.isArray(lista) ? lista : [];
+  } catch (e) {
+    return [];
+  }
+}
+function escribirHistorial(lista) {
+  try {
+    localStorage.setItem(CLAVE_HISTORIAL, JSON.stringify(lista));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+function fechaTexto(iso) {
+  const f = new Date(iso);
+  if (isNaN(f)) return "";
+  return `${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()}`;
+}
+// Precio que diste, o el precio normal si no se puso
+const precioDe = (c) => (typeof c.precioDado === "number" ? c.precioDado : c.normal);
+const numeroOpcional = (txt) => {
+  const v = parseFloat(String(txt).replace(",", "."));
+  return isNaN(v) || v < 0 ? null : v;
+};
+
+// Sección "Guardar cotización" debajo de cada resultado
+function crearGuardar(contenedorId, clave) {
+  const sec = document.createElement("div");
+  sec.className = "guardar-cot";
+  sec.innerHTML = `
+    <h2>Guardar cotización</h2>
+    <label class="campo"><span class="titulo">Nombre del cliente</span>
+      <input type="text" class="g-cliente" placeholder="Nombre o apodo" autocomplete="off"></label>
+    <label class="campo"><span class="titulo">Qué mueble</span>
+      <input type="text" class="g-mueble" autocomplete="off"></label>
+    <label class="campo"><span class="titulo">Precio que diste ($) (opcional)</span>
+      <input type="number" class="g-precio" inputmode="numeric" min="0" placeholder="0"></label>
+    <button type="button" class="principal ancho">GUARDAR</button>
+    <p class="aviso-g" role="alert"></p>`;
+  $(contenedorId).appendChild(sec);
+  const aviso = sec.querySelector(".aviso-g");
+  sec.querySelector("button").onclick = () => {
+    const calculo = calculoActual[clave];
+    const cliente = sec.querySelector(".g-cliente").value.trim();
+    const mueble = sec.querySelector(".g-mueble").value.trim();
+    aviso.style.color = "#b00020";
+    if (!calculo) { aviso.textContent = "Calcula primero"; return; }
+    if (!cliente) { aviso.textContent = "Escribe el nombre del cliente"; return; }
+    if (!mueble) { aviso.textContent = "Escribe qué mueble es"; return; }
+    const dado = numeroOpcional(sec.querySelector(".g-precio").value);
+    const ahora = new Date();
+    const lista = leerHistorial();
+    lista.push({
+      id: ahora.getTime().toString(36) + Math.random().toString(36).slice(2, 6),
+      fecha: ahora.toISOString(),
+      cliente,
+      mueble,
+      pantalla: calculo.pantalla,
+      datos: calculo.datos,
+      precios: calculo.precios,
+      normal: calculo.normal,
+      precioDado: dado,
+      estado: "Pendiente",
+    });
+    if (!escribirHistorial(lista)) { aviso.textContent = "No se pudo guardar en este navegador"; return; }
+    sec.querySelector(".g-cliente").value = "";
+    sec.querySelector(".g-mueble").value = "";
+    sec.querySelector(".g-precio").value = "";
+    aviso.style.color = "#2e7d32";
+    aviso.textContent = `Guardado (${fechaTexto(ahora.toISOString())})`;
+  };
+}
+crearGuardar("resultado", "mueble");
+crearGuardar("p-resultado", "puertas");
+
+// Lista y resumen
+function abrirHistorial() {
+  $("h-lista-vista").hidden = false;
+  $("h-detalle-vista").hidden = true;
+  $("h-aviso").textContent = "";
+  pintarHistorial();
+  window.scrollTo(0, 0);
+}
+
+function pintarHistorial() {
+  const todas = leerHistorial();
+  const cuenta = (e) => todas.filter((c) => c.estado === e).length;
+  $("h-resumen").textContent =
+    `${todas.length} cotizaciones · ${cuenta("Aceptado")} aceptadas · ${cuenta("No se concretó")} no se concretaron`;
+
+  const q = $("h-buscar").value.trim().toLowerCase();
+  const lista = todas
+    .filter((c) => c.cliente.toLowerCase().includes(q))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const caja = $("h-lista");
+  caja.innerHTML = "";
+  if (!lista.length) {
+    const p = document.createElement("p");
+    p.className = "vacio";
+    p.textContent = todas.length ? "No hay cotizaciones con ese nombre" : "Todavía no hay cotizaciones guardadas";
+    caja.appendChild(p);
+    return;
+  }
+  lista.forEach((c) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tarjeta";
+    b.innerHTML = `<span class="t-fila"><span class="t-cliente"></span><span class="t-precio"></span></span>
+      <span class="t-sub t-mueble"></span><span class="t-fila"><span class="t-sub t-fecha"></span><span class="estado"></span></span>`;
+    b.querySelector(".t-cliente").textContent = c.cliente;
+    b.querySelector(".t-precio").textContent = pesos(precioDe(c));
+    b.querySelector(".t-mueble").textContent = c.mueble;
+    b.querySelector(".t-fecha").textContent = fechaTexto(c.fecha);
+    const est = b.querySelector(".estado");
+    est.textContent = c.estado;
+    est.classList.add(CLASE_ESTADO[c.estado] || "pendiente");
+    b.onclick = () => abrirDetalle(c.id);
+    caja.appendChild(b);
+  });
+}
+$("h-buscar").addEventListener("input", pintarHistorial);
+
+// Detalle
+let detalleId = null;
+function abrirDetalle(id) {
+  const c = leerHistorial().find((x) => x.id === id);
+  if (!c) return abrirHistorial();
+  detalleId = id;
+  $("h-lista-vista").hidden = true;
+  $("h-detalle-vista").hidden = false;
+  $("d-aviso").textContent = "";
+  reiniciarBorrar();
+  $("d-cliente").textContent = c.cliente;
+  $("d-mueble").textContent = `${c.mueble} (${c.pantalla})`;
+  $("d-fecha").textContent = fechaTexto(c.fecha);
+  const filas = (div, items, formato) => {
+    div.innerHTML = "";
+    items.forEach(([k, v]) => {
+      const f = document.createElement("div");
+      f.className = "dato";
+      f.innerHTML = "<span></span><strong></strong>";
+      f.firstChild.textContent = k;
+      f.lastChild.textContent = formato(v);
+      div.appendChild(f);
+    });
+  };
+  filas($("d-datos"), c.datos, (v) => v);
+  filas($("d-precios"), c.precios, (v) => pesos(v));
+  $("d-precio").value = typeof c.precioDado === "number" ? c.precioDado : "";
+  pintarEstados(c.estado);
+  window.scrollTo(0, 0);
+}
+function pintarEstados(estado) {
+  $("d-estados").querySelectorAll("button").forEach((b) => {
+    b.className = "";
+    if (b.dataset.estado === estado) b.classList.add("activo", "e-" + CLASE_ESTADO[estado]);
+  });
+}
+function cambiarCotizacion(cambios) {
+  const lista = leerHistorial();
+  const c = lista.find((x) => x.id === detalleId);
+  if (!c) return false;
+  Object.assign(c, cambios);
+  return escribirHistorial(lista);
+}
+$("d-estados").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (cambiarCotizacion({ estado: b.dataset.estado })) pintarEstados(b.dataset.estado);
+  else $("d-aviso").textContent = "No se pudo guardar en este navegador";
+});
+$("d-guardar-precio").onclick = () => {
+  const dado = numeroOpcional($("d-precio").value);
+  const ok = cambiarCotizacion({ precioDado: dado });
+  $("d-aviso").style.color = ok ? "#2e7d32" : "#b00020";
+  $("d-aviso").textContent = ok ? "Precio guardado" : "No se pudo guardar en este navegador";
+};
+$("h-volver").onclick = abrirHistorial;
+
+// Borrar: pide un segundo toque, como Restaurar
+let confirmarBorrar = null;
+function reiniciarBorrar() {
+  clearTimeout(confirmarBorrar);
+  confirmarBorrar = null;
+  $("d-borrar").textContent = "Borrar";
+}
+$("d-borrar").onclick = () => {
+  if (!confirmarBorrar) {
+    $("d-borrar").textContent = "¿Seguro? Toca otra vez";
+    confirmarBorrar = setTimeout(reiniciarBorrar, 4000);
+    return;
+  }
+  reiniciarBorrar();
+  escribirHistorial(leerHistorial().filter((c) => c.id !== detalleId));
+  abrirHistorial();
+};
+
+// Respaldo
+$("h-copiar").onclick = async () => {
+  const texto = JSON.stringify(leerHistorial());
+  $("h-aviso").style.color = "#2e7d32";
+  try {
+    await navigator.clipboard.writeText(texto);
+    $("h-aviso").textContent = "Respaldo copiado";
+  } catch (e) {
+    // Sin permiso de portapapeles: el texto queda en el campo para copiarlo a mano
+    $("h-pegar").value = texto;
+    $("h-pegar").select();
+    $("h-aviso").textContent = "Copia el texto del campo";
+  }
+};
+$("h-restaurar").onclick = () => {
+  $("h-aviso").style.color = "#b00020";
+  let nuevas;
+  try {
+    nuevas = JSON.parse($("h-pegar").value.trim());
+  } catch (e) {
+    nuevas = null;
+  }
+  const valida = (c) => c && typeof c.id === "string" && typeof c.cliente === "string" &&
+    typeof c.mueble === "string" && typeof c.fecha === "string" && typeof c.normal === "number" &&
+    ESTADOS.includes(c.estado) && Array.isArray(c.datos) && Array.isArray(c.precios);
+  if (!Array.isArray(nuevas) || !nuevas.length || !nuevas.every(valida)) {
+    $("h-aviso").textContent = "Ese texto no es un respaldo válido";
+    return;
+  }
+  // Se suman las que no existen; las que ya están se quedan como están
+  const lista = leerHistorial();
+  const ids = new Set(lista.map((c) => c.id));
+  const agregadas = nuevas.filter((c) => !ids.has(c.id));
+  if (!escribirHistorial(lista.concat(agregadas))) {
+    $("h-aviso").textContent = "No se pudo guardar en este navegador";
+    return;
+  }
+  $("h-pegar").value = "";
+  $("h-aviso").style.color = "#2e7d32";
+  $("h-aviso").textContent = `Se agregaron ${agregadas.length} cotizaciones`;
+  pintarHistorial();
+};
 
 mostrar("mueble");

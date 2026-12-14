@@ -16,6 +16,7 @@
     <div class="pestanas">
       <button type="button" data-pantalla="mueble" class="activo">Mueble</button>
       <button type="button" data-pantalla="puertas">Puertas</button>
+      <button type="button" data-pantalla="historial">Historial</button>
     </div>
 
     <div id="pantalla-mueble">
@@ -144,6 +145,47 @@
         <p id="pr-margen" class="grande-aviso"></p>
       </section>
     </div>
+
+    <section id="pantalla-historial" hidden>
+      <div id="h-lista-vista">
+        <p id="h-resumen" class="dias-usados"></p>
+        <input id="h-buscar" type="search" placeholder="Buscar por nombre" autocomplete="off">
+        <div id="h-lista"></div>
+
+        <h2>Respaldo</h2>
+        <button type="button" id="h-copiar" class="secundario ancho">Copiar respaldo</button>
+        <label class="campo">
+          <span class="titulo">Pegar un respaldo</span>
+          <textarea id="h-pegar" rows="3" placeholder="Pega aquí el respaldo"></textarea>
+        </label>
+        <button type="button" id="h-restaurar" class="secundario ancho">Restaurar respaldo</button>
+        <p id="h-aviso" role="alert"></p>
+      </div>
+
+      <div id="h-detalle-vista" hidden>
+        <button type="button" id="h-volver" class="secundario ancho">← VOLVER</button>
+        <h2 id="d-cliente"></h2>
+        <p id="d-mueble" class="dias-usados"></p>
+        <p id="d-fecha" class="dias-usados"></p>
+        <div id="d-datos"></div>
+        <div id="d-precios"></div>
+        <div class="campo" id="d-estados">
+          <span class="titulo">Estado</span>
+          <div class="opciones">
+            <button type="button" data-estado="Aceptado">Aceptado</button>
+            <button type="button" data-estado="Pendiente">Pendiente</button>
+            <button type="button" data-estado="No se concretó">No se concretó</button>
+          </div>
+        </div>
+        <label class="campo">
+          <span class="titulo">Precio que diste ($)</span>
+          <input id="d-precio" type="number" inputmode="numeric" min="0" placeholder="0">
+        </label>
+        <button type="button" id="d-guardar-precio" class="principal ancho">GUARDAR PRECIO</button>
+        <p id="d-aviso" role="alert"></p>
+        <button type="button" id="d-borrar" class="secundario ancho">Borrar</button>
+      </div>
+    </section>
 
     <section id="pantalla-ajustes" hidden>
       <h2>Ajustes</h2>
