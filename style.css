@@ -117,6 +117,10 @@ textarea { width: 100%; padding: 12px 16px; font: inherit; font-size: 20px; bord
 .dato { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #d9cdb8; font-size: 20px; }
 .dato strong { text-align: right; }
 #d-cliente { margin-bottom: 4px; }
-#d-editar { min-height: 80px; font-size: 26px; }
+#d-editar, #d-recalcular { min-height: 80px; font-size: 26px; }
+.nota-recalculo { font-size: 20px; text-align: center; margin: 0 0 16px; padding: 8px 12px; background: #fff3c4; border-radius: 12px; }
+.borrar-anterior { margin-top: 12px; }
+.borrar-anterior .titulo { font-size: 22px; text-align: center; }
+.borrar-anterior .b-si { background: #b00020; border-color: #b00020; color: #fff; }
 #h-aviso, #d-aviso, #d-e-aviso { font-weight: bold; text-align: center; min-height: 1.2em; }
 .vacio { text-align: center; margin-top: 16px; }

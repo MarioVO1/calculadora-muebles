@@ -163,6 +163,7 @@ function nuevo() {
   $("aviso").textContent = "";
   $("resultado").hidden = true;
   calculoActual.mueble = null;
+  guardarMueble.reiniciar();
 }
 
 $("ejemplo").hidden = !CONFIG.ejemploActivo;
@@ -273,6 +274,7 @@ $("p-nuevo").onclick = () => {
   $("p-aviso").textContent = "";
   $("p-resultado").hidden = true;
   calculoActual.puertas = null;
+  guardarPuertas.reiniciar();
 };
 
 // Pantalla de Ajustes
@@ -394,6 +396,7 @@ function crearGuardar(contenedorId, clave) {
   sec.className = "guardar-cot";
   sec.innerHTML = `
     <h2>Guardar cotización</h2>
+    <p class="nota-recalculo" hidden></p>
     <label class="campo"><span class="titulo">Nombre del cliente</span>
       <input type="text" class="g-cliente" placeholder="Nombre o apodo" autocomplete="off"></label>
     <label class="campo"><span class="titulo">Qué mueble</span>
@@ -401,9 +404,37 @@ function crearGuardar(contenedorId, clave) {
     <label class="campo"><span class="titulo">Precio que diste ($) (opcional)</span>
       <input type="number" class="g-precio" inputmode="numeric" min="0" placeholder="0"></label>
     <button type="button" class="principal ancho">GUARDAR</button>
-    <p class="aviso-g" role="alert"></p>`;
+    <p class="aviso-g" role="alert"></p>
+    <div class="borrar-anterior" hidden>
+      <p class="titulo"></p>
+      <div class="acciones">
+        <button type="button" class="b-si">Sí, borrar la anterior</button>
+        <button type="button" class="secundario b-no">No, dejarla</button>
+      </div>
+    </div>`;
   $(contenedorId).appendChild(sec);
   const aviso = sec.querySelector(".aviso-g");
+  const nota = sec.querySelector(".nota-recalculo");
+  const pregunta = sec.querySelector(".borrar-anterior");
+
+  // Cotización que se está recalculando: no se toca hasta que se confirme borrarla
+  let anterior = null;
+  const reiniciar = () => {
+    anterior = null;
+    nota.hidden = true;
+    pregunta.hidden = true;
+  };
+  const cerrarPregunta = (texto) => {
+    pregunta.hidden = true;
+    aviso.style.color = "#2e7d32";
+    aviso.textContent = texto;
+  };
+  sec.querySelector(".b-si").onclick = () => {
+    const id = pregunta.dataset.id;
+    if (escribirHistorial(leerHistorial().filter((c) => c.id !== id))) cerrarPregunta("Cotización anterior borrada");
+    else cerrarPregunta("No se pudo borrar en este navegador");
+  };
+  sec.querySelector(".b-no").onclick = () => cerrarPregunta("La cotización anterior se quedó guardada");
   sec.querySelector("button").onclick = () => {
     const calculo = calculoActual[clave];
     const cliente = sec.querySelector(".g-cliente").value.trim();
@@ -433,10 +464,32 @@ function crearGuardar(contenedorId, clave) {
     sec.querySelector(".g-precio").value = "";
     aviso.style.color = "#2e7d32";
     aviso.textContent = `Guardado (${fechaTexto(ahora.toISOString())})`;
+    pregunta.hidden = true;
+    if (anterior) {
+      pregunta.dataset.id = anterior.id;
+      pregunta.querySelector(".titulo").textContent = `¿Borrar la cotización anterior de ${anterior.cliente}?`;
+      pregunta.hidden = false;
+    }
+    nota.hidden = true;
+    anterior = null;
+  };
+  return {
+    reiniciar,
+    // Prepara la sección para guardar el recálculo de la cotización c
+    recalcular(c) {
+      reiniciar();
+      anterior = { id: c.id, cliente: c.cliente };
+      aviso.textContent = "";
+      sec.querySelector(".g-cliente").value = c.cliente;
+      sec.querySelector(".g-mueble").value = c.mueble;
+      sec.querySelector(".g-precio").value = "";
+      nota.textContent = `Recalculando la cotización de ${c.cliente} del ${fechaTexto(c.fecha)}. Se guarda como una nueva.`;
+      nota.hidden = false;
+    },
   };
 }
-crearGuardar("resultado", "mueble");
-crearGuardar("p-resultado", "puertas");
+const guardarMueble = crearGuardar("resultado", "mueble");
+const guardarPuertas = crearGuardar("p-resultado", "puertas");
 
 // Lista y resumen
 function abrirHistorial() {
@@ -546,6 +599,50 @@ $("d-guardar-precio").onclick = () => {
   $("d-aviso").textContent = ok ? "Precio guardado" : "No se pudo guardar en este navegador";
 };
 $("h-volver").onclick = abrirHistorial;
+
+// Recalcular: abre la calculadora con los datos de la cotización; la original no se toca
+const aNumero = (txt) => parseFloat(String(txt).replace(/[^0-9.]/g, ""));
+function elegirOpcion(grupo, valor) {
+  const botones = [...document.querySelectorAll(`[data-grupo="${grupo}"] .opciones button`)];
+  const elegido = botones.find((b) => b.dataset.valor === valor);
+  if (!elegido) return;
+  botones.forEach((b) => b.classList.toggle("activo", b === elegido));
+}
+$("d-recalcular").onclick = () => {
+  const c = leerHistorial().find((x) => x.id === detalleId);
+  if (!c) return abrirHistorial();
+  const d = new Map(c.datos);
+  const aviso = (txt) => { $("d-aviso").style.color = "#b00020"; $("d-aviso").textContent = txt; };
+  if (c.pantalla === "Puertas") {
+    const cantidad = aNumero(d.get("Cantidad de puertas"));
+    const material = aNumero(d.get("Material por puerta"));
+    if (isNaN(cantidad) || isNaN(material)) return aviso("Esta cotización no tiene los datos para recalcular");
+    $("p-nuevo").onclick();
+    $("p-cantidad").value = cantidad;
+    $("p-material").value = material;
+    elegirOpcion("instalada", d.get("Instalada"));
+    ultimaPestana = "puertas";
+    mostrar("puertas");
+    calcularPuertas();
+    guardarPuertas.recalcular(c);
+  } else {
+    const material = aNumero(d.get("Material"));
+    const dias = aNumero(d.get("Días que calcula"));
+    if (isNaN(material) || isNaN(dias)) return aviso("Esta cotización no tiene los datos para recalcular");
+    nuevo();
+    $("material").value = material;
+    $("dias").value = dias;
+    elegirOpcion("modo", d.get("Cómo lo harás"));
+    elegirOpcion("cliente", d.get("Cliente"));
+    elegirOpcion("entrega", d.get("Entrega"));
+    elegirOpcion("quien", d.get("Quién ayuda"));
+    $("dias-ayudantes").value = d.has("Días de ayudantes") ? aNumero(d.get("Días de ayudantes")) : 0;
+    ultimaPestana = "mueble";
+    mostrar("mueble");
+    calcular();
+    guardarMueble.recalcular(c);
+  }
+};
 
 // Editar: solo cliente y mueble; fecha, precios, estado y precio dado no se tocan
 function cerrarEdicion() {
