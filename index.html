@@ -167,6 +167,21 @@
         <h2 id="d-cliente"></h2>
         <p id="d-mueble" class="dias-usados"></p>
         <p id="d-fecha" class="dias-usados"></p>
+        <div id="d-edicion" hidden>
+          <label class="campo">
+            <span class="titulo">Nombre del cliente</span>
+            <input id="d-e-cliente" type="text" autocomplete="off">
+          </label>
+          <label class="campo">
+            <span class="titulo">Qué mueble</span>
+            <input id="d-e-mueble" type="text" autocomplete="off">
+          </label>
+          <p id="d-e-aviso" role="alert"></p>
+          <div class="acciones">
+            <button type="button" id="d-e-guardar" class="principal">Guardar cambios</button>
+            <button type="button" id="d-e-cancelar" class="secundario">Cancelar</button>
+          </div>
+        </div>
         <div id="d-datos"></div>
         <div id="d-precios"></div>
         <div class="campo" id="d-estados">
@@ -183,6 +198,7 @@
         </label>
         <button type="button" id="d-guardar-precio" class="principal ancho">GUARDAR PRECIO</button>
         <p id="d-aviso" role="alert"></p>
+        <button type="button" id="d-editar" class="secundario ancho">Editar</button>
         <button type="button" id="d-borrar" class="secundario ancho">Borrar</button>
       </div>
     </section>

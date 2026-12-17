@@ -487,6 +487,10 @@ $("h-buscar").addEventListener("input", pintarHistorial);
 
 // Detalle
 let detalleId = null;
+function pintarEncabezado(c) {
+  $("d-cliente").textContent = c.cliente;
+  $("d-mueble").textContent = `${c.mueble} (${c.pantalla})`;
+}
 function abrirDetalle(id) {
   const c = leerHistorial().find((x) => x.id === id);
   if (!c) return abrirHistorial();
@@ -495,8 +499,9 @@ function abrirDetalle(id) {
   $("h-detalle-vista").hidden = false;
   $("d-aviso").textContent = "";
   reiniciarBorrar();
-  $("d-cliente").textContent = c.cliente;
-  $("d-mueble").textContent = `${c.mueble} (${c.pantalla})`;
+  $("d-edicion").hidden = true;
+  $("d-editar").hidden = false;
+  pintarEncabezado(c);
   $("d-fecha").textContent = fechaTexto(c.fecha);
   const filas = (div, items, formato) => {
     div.innerHTML = "";
@@ -541,6 +546,40 @@ $("d-guardar-precio").onclick = () => {
   $("d-aviso").textContent = ok ? "Precio guardado" : "No se pudo guardar en este navegador";
 };
 $("h-volver").onclick = abrirHistorial;
+
+// Editar: solo cliente y mueble; fecha, precios, estado y precio dado no se tocan
+function cerrarEdicion() {
+  $("d-edicion").hidden = true;
+  $("d-editar").hidden = false;
+  $("d-e-aviso").textContent = "";
+}
+$("d-editar").onclick = () => {
+  const c = leerHistorial().find((x) => x.id === detalleId);
+  if (!c) return abrirHistorial();
+  $("d-e-cliente").value = c.cliente;
+  $("d-e-mueble").value = c.mueble;
+  $("d-e-aviso").textContent = "";
+  $("d-edicion").hidden = false;
+  $("d-editar").hidden = true;
+  reiniciarBorrar();
+  $("d-e-cliente").focus();
+};
+$("d-e-cancelar").onclick = cerrarEdicion;
+$("d-e-guardar").onclick = () => {
+  const cliente = $("d-e-cliente").value.trim();
+  const mueble = $("d-e-mueble").value.trim();
+  $("d-e-aviso").style.color = "#b00020";
+  if (!cliente) { $("d-e-aviso").textContent = "Escribe el nombre del cliente"; return; }
+  if (!mueble) { $("d-e-aviso").textContent = "Escribe qué mueble es"; return; }
+  if (!cambiarCotizacion({ cliente, mueble })) {
+    $("d-e-aviso").textContent = "No se pudo guardar en este navegador";
+    return;
+  }
+  pintarEncabezado(leerHistorial().find((x) => x.id === detalleId));
+  cerrarEdicion();
+  $("d-aviso").style.color = "#2e7d32";
+  $("d-aviso").textContent = "Cambios guardados";
+};
 
 // Borrar: pide un segundo toque, como Restaurar
 let confirmarBorrar = null;

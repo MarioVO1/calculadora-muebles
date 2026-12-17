@@ -117,5 +117,6 @@ textarea { width: 100%; padding: 12px 16px; font: inherit; font-size: 20px; bord
 .dato { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #d9cdb8; font-size: 20px; }
 .dato strong { text-align: right; }
 #d-cliente { margin-bottom: 4px; }
-#h-aviso, #d-aviso { font-weight: bold; text-align: center; min-height: 1.2em; }
+#d-editar { min-height: 80px; font-size: 26px; }
+#h-aviso, #d-aviso, #d-e-aviso { font-weight: bold; text-align: center; min-height: 1.2em; }
 .vacio { text-align: center; margin-top: 16px; }
